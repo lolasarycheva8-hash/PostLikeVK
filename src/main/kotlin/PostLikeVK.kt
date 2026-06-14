@@ -1,9 +1,63 @@
+// Данные фотографии
+data class Photo(
+    val id: Int,
+    val ownerId: Int,
+    val photo130: String = "",
+    val photo604: String = ""
+)
+
+// Данные видео
+data class Video(
+    val id: Int,
+    val ownerId: Int,
+    val title: String = "",
+    val duration: Int = 0
+)
+
+// Данные аудио
+data class Audio(
+    val id: Int,
+    val ownerId: Int,
+    val artist: String = "",
+    val title: String = "",
+    val duration: Int = 0
+)
+
+// Данные документа
+data class Doc(
+    val id: Int,
+    val ownerId: Int,
+    val title: String = "",
+    val size: Int = 0,
+    val ext: String = ""
+)
+
+// Данные ссылки
+data class Link(
+    val url: String,
+    val title: String = "",
+    val description: String = ""
+)
+
+// Базовый sealed class — все вложения наследуются от него
+sealed class Attachment(val type: String)
+
+data class PhotoAttachment(val photo: Photo) : Attachment("photo")
+data class VideoAttachment(val video: Video) : Attachment("video")
+data class AudioAttachment(val audio: Audio) : Attachment("audio")
+data class DocAttachment(val doc: Doc) : Attachment("doc")
+data class LinkAttachment(val link: Link) : Attachment("link")
+
 data class Likes(
     val count: Int = 0,
     val userLikes: Boolean = false,
     val canLike: Boolean = true,
     val canPublish: Boolean = true
-)
+) {
+    init {
+        require(count >= 0) { "Количество лайков не может быть отрицательным: $count" }
+    }
+}
 
 data class Comments(
     val count: Int = 0,
@@ -17,18 +71,19 @@ data class Post(
     val id: Int = 0,
     val ownerId: Int,
     val fromId: Int,
-    val createdBy: Int = 0,
+    val createdBy: Int? = null,       // только для постов от имени сообщества
     val date: Int,
     val text: String = "",
-    val replyOwnerId: Int = 0,
-    val replyPostId: Int = 0,
+    val replyOwnerId: Int? = null,    // только если пост — ответ на другой пост
+    val replyPostId: Int? = null,     // только если пост — ответ на другой пост
     val friendsOnly: Boolean = false,
     val comments: Comments = Comments(),
     val likes: Likes = Likes(),
     val markedAsAds: Boolean = false,
     val isFavorite: Boolean = false,
-    val pinned: Boolean = false,
-    val postponedId: Int = 0
+    val pinned: Boolean? = null,      // только у закреплённых постов
+    val postponedId: Int? = null,     // только у отложенных постов
+    val attachments: Array<Attachment> = emptyArray()
 )
 
 object WallService {
@@ -61,31 +116,31 @@ object WallService {
 
 fun main() {
     val post1 = WallService.add(
-        Post(ownerId = 12345, fromId = 12345, date = 1716000000, text = "Первый пост")
+        Post(ownerId = 12345, fromId = 12345, date = 1716000000, text = "Hello")
     )
     WallService.add(
         Post(
             ownerId = 12345, fromId = 67890, date = 1716003600,
-            text = "Второй пост",
+            text = "I'm first",
             likes = Likes(count = 35, userLikes = true),
             comments = Comments(count = 5)
         )
     )
 
-    println("\n После добавления")
+    println("= После добавления =")
     for (post in WallService.getAll()) {
         println("id=${post.id}  \"${post.text}\"  лайков=${post.likes.count}")
     }
 
     // Обновляем первый пост: меняем текст и добавляем лайки
-    val updated = post1.copy(text = "Первый пост (изменён)", likes = Likes(count = 60))
+    val updated = post1.copy(text = "Hello (изменён)", likes = Likes(count = 10))
     println("\nОбновление id=${updated.id}: ${WallService.update(updated)}")
 
     // Попытка обновить несуществующий пост
     val ghost = Post(id = 999, ownerId = 0, fromId = 0, date = 0, text = "Призрак")
-    println("Обновление id=199 (нет): ${WallService.update(ghost)}")
+    println("Обновление id=999 (нет): ${WallService.update(ghost)}")
 
-    println("\n После обновления")
+    println("\n= После обновления =")
     for (post in WallService.getAll()) {
         println("id=${post.id}  \"${post.text}\"  лайков=${post.likes.count}")
     }
